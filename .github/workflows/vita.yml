@@ -1,0 +1,26 @@
+name: Compiler le VPK
+on: workflow_dispatch
+jobs:
+  vpk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparer les sources
+        run: |
+          unzip -q projet.zip -d work
+          mkdir -p work/jeu && cp MTV.EXE work/jeu/
+          pip install --break-system-packages capstone==5.0.6
+      - name: Generer le code a partir de MTV.EXE
+        working-directory: work
+        run: |
+          make gen GAME=jeu
+          make build/exe_image.c build/clock_entries.c build/hr_data.c GAME=jeu
+      - name: Compiler pour PS Vita
+        run: |
+          docker run --rm -v "$PWD/work:/src" -w /src vitasdk/vitasdk sh -c \
+            'command -v make >/dev/null || apk add --no-cache make || (apt-get update && apt-get install -y make); sh vita/build.sh'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenMTV-FR-vpk
+          path: work/build/OpenMTV-FR.vpk
+          if-no-files-found: error
